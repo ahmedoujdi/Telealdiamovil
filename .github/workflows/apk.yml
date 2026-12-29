@@ -1,0 +1,32 @@
+name: Compilar APK desde ZIP
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+      - name: Descomprimir
+        run: unzip -q TeleAlDia-S23.zip
+      - name: Probar y compilar
+        working-directory: TeleAlDia-main
+        run: gradle testDebugUnitTest assembleRelease --no-daemon -Pnumero=${{ github.run_number }} -Prepo=${{ github.repository }}
+      - name: Publicar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp TeleAlDia-main/app/build/outputs/apk/release/app-release.apk TeleAlDia.apk
+          gh release view latest >/dev/null 2>&1 || gh release create latest --notes "APK" --latest
+          gh release upload latest TeleAlDia.apk --clobber
+          gh release edit latest --title "Tele al Día 1.${{ github.run_number }}"
